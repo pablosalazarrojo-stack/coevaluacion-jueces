@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#F2C218">
-<title>coevaluación · jueces</title>
+<title>Evaluación Semi-Final</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
 <style>
 :root{
@@ -182,7 +182,7 @@ td.top1{color:var(--basil);font-weight:700}
 <div class="wrap">
   <header>
     <span class="eyes" style="--es:38px"><span class="eye"><span class="pupil"></span></span><span class="eye"><span class="pupil"></span></span></span>
-    <h1 class="brand">coevaluación<small>Proyecto N · equipos y jueces</small></h1>
+    <h1 class="brand">Evaluación Semi-Final<small>Proyecto N · equipos y jueces</small></h1>
     <button class="x" id="salir" hidden>Salir</button>
   </header>
 
@@ -319,7 +319,7 @@ td.top1{color:var(--basil);font-weight:700}
 (function(){
   "use strict";
   var CONFIG={ API:"https://script.google.com/macros/s/AKfycbw12Of42f47xDnvi947uw-yCgkVC3M2JFLtlFv0qNkt0W6balkLRRQ6ek7lf0W12NJS/exec" };
-  var EQUIPOS=["Mon Sac a Dos","Saga Sacs","Urban Sacs"];
+  var EQUIPOS=["Saga Sacs","Mon Sac a Dos","Urban Sacs"];
   /* rúbrica: [criterio, peso, [[indicador, puntos máximos], ...]] */
   var RUB=[
     ["Diagnóstico estratégico",6,[
@@ -397,7 +397,7 @@ td.top1{color:var(--basil);font-weight:700}
         }
         var m=String(data.matricula||"").toUpperCase();
         if(!/^A0\d{7}$/.test(m)) return rej(new Error("No encontramos esa matrícula. Revísala: empieza con A0…"));
-        return res({ok:true,tipo:"alumno",id:m,matricula:m,nombre:"Alumno de prueba",equipo:"Saga Sacs",evals:{},enviado:false,ronda:"1"});
+        return res({ok:true,tipo:"alumno",id:m,matricula:m,nombre:"Alumno de prueba",equipo:"Mon Sac a Dos",evals:{},enviado:false,ronda:"1"});
       }
       if(action==="profe"||action==="peso"||action==="reset") return rej(new Error("El tablero necesita la hoja conectada."));
       res({ok:true,t:Date.now()});
@@ -652,7 +652,7 @@ td.top1{color:var(--basil);font-weight:700}
   });
 
   function pintaPeso(v){ $("wA").textContent=v+"%"; $("wJ").textContent=(100-v)+"%"; var p=v; $("wSl").style.setProperty("--trk","linear-gradient(90deg,var(--lemon) 0 "+p+"%,var(--basil) "+p+"% 100%)"); }
-  $("wSl").addEventListener("input",function(){ var v=+$("wSl").value; pesoTocado=v!==pesoSrv; pintaPeso(v); $("bPeso").disabled=!pesoTocado; });
+  $("wSl").addEventListener("input",function(){ var v=+$("wSl").value; pesoTocado=v!==pesoSrv; pintaPeso(v); $("bPeso").disabled=!pesoTocado; if(ultimo) pintaRes(ultimo,v); });
   $("bPeso").addEventListener("click",function(){
     var b=$("bPeso"), v=+$("wSl").value; b.disabled=true; b.textContent="Guardando…";
     api("peso",{pass:pass,alumnos:v}).then(function(o){ pesoTocado=false; pinta(o); toast("Ponderación: alumnos "+v+"% · jueces "+(100-v)+"%"); })
@@ -699,22 +699,45 @@ td.top1{color:var(--basil);font-weight:700}
     o.alumnos.forEach(function(a){ if(a.estado==="enviado") env++; else if(a.estado==="en curso") cur++; });
     $("kEnv").textContent=env+"/"+o.alumnos.length; $("kCur").textContent=cur;
     $("kJue").textContent=o.jueces.filter(function(j){ return j.estado==="enviado"; }).length+"/"+o.jueces.length;
-    var mejor=-1; o.equipos.forEach(function(e){ if(e.final!=null&&e.final>mejor) mejor=e.final; });
-    $("pBody").innerHTML=o.equipos.map(function(e){
-      var f=e.final!=null?'<td class="p'+(e.final===mejor?' top1':'')+'" style="color:'+color(e.final)+'">'+e.final.toFixed(1)+'</td>':'<td style="color:var(--muted)">–</td>';
-      return '<tr><td>'+esc(e.nombre)+'</td>'+celdaN(e.alumnos)+celdaN(e.jueces)+f+'</tr>';
+    pintaRes(o,pesoTocado?+$("wSl").value:pesoSrv);
+    $("pAct").textContent="Se actualiza solo cada 20 segundos · "+new Date().toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"});
+    pintaAlumnos(o);
+    return o;
+  }
+  /* calificación final con la ponderación w (la guardada o la que se está moviendo) */
+  function finales(o,w){
+    return o.equipos.map(function(e){
+      var a=e.alumnos, j=e.jueces, ind=null, base="";
+      var pa=a.px||a.prom, pj=j.px||j.prom;
+      if(a.n&&j.n){ ind=pa.map(function(v,i){ return (v*w+pj[i]*(100-w))/100; }); base="ambos"; }
+      else if(a.n){ ind=pa; base="solo alumnos"; }
+      else if(j.n){ ind=pj; base="solo jueces"; }
+      return { final:ind?Math.round(suma(ind)*10)/10:null, ind:ind, base:base };
+    });
+  }
+  function pintaRes(o,w){
+    var F=finales(o,w);
+    var mejor=-1; F.forEach(function(f){ if(f.final!=null&&f.final>mejor) mejor=f.final; });
+    var prev=w!==o.pesoAlumnos;
+    var orden=o.equipos.map(function(e,i){ return i; }).sort(function(x,y){ return EQUIPOS.indexOf(o.equipos[x].nombre)-EQUIPOS.indexOf(o.equipos[y].nombre); });
+    $("pBody").innerHTML=orden.map(function(k){
+      var e=o.equipos[k], f=F[k];
+      var td=f.final!=null?'<td class="p'+(f.final===mejor?' top1':'')+'" style="color:'+color(f.final)+'">'+f.final.toFixed(1)+'</td>':'<td style="color:var(--muted)">–</td>';
+      return '<tr><td>'+esc(e.nombre)+'</td>'+celdaN(e.alumnos)+celdaN(e.jueces)+td+'</tr>';
     }).join("");
-    $("pLeg").innerHTML="<span>Totales de 0 a 100 · entre paréntesis, cuántas evaluaciones enviadas</span><span>Final = alumnos "+o.pesoAlumnos+"% + jueces "+(100-o.pesoAlumnos)+"%</span>"+
-      (o.equipos.some(function(e){ return e.base&&e.base!=="ambos"; })?"<span>· si falta un grupo, la final usa solo el otro</span>":"");
+    $("pLeg").innerHTML="<span>Totales de 0 a 100 · entre paréntesis, cuántas evaluaciones enviadas</span><span>Final = alumnos "+w+"% + jueces "+(100-w)+"%"+(prev?" <b>(vista previa: toca Guardar ponderación)</b>":"")+"</span>"+
+      (F.some(function(f){ return f.base&&f.base!=="ambos"; })?"<span>· si un equipo no tiene calificaciones de alumnos (o de jueces), su final usa solo las del otro grupo y no cambia con la ponderación</span>":"");
     /* por criterio */
     $("cHead").innerHTML="<tr><th>Equipo</th>"+RUB.map(function(c,i){ return '<th title="'+esc(c[0])+'">'+(i+1)+'<br><span class="who">/'+c[1]+'</span></th>'; }).join("")+"</tr>";
-    $("cBody").innerHTML=o.equipos.map(function(e){
-      if(!e.finalIndicadores) return '<tr><td>'+esc(e.nombre)+'</td><td colspan="'+RUB.length+'" style="text-align:left;color:var(--muted)">sin evaluaciones enviadas</td></tr>';
-      var c=RUB.map(function(){ return 0; }); e.finalIndicadores.forEach(function(v,i){ c[CIX[i]]+=v; });
-      return '<tr><td>'+esc(e.nombre)+'</td>'+c.map(function(v,k){ return '<td style="color:'+color(v/RUB[k][1]*100)+'">'+(Math.round(v*10)/10)+'</td>'; }).join("")+'</tr>';
+    $("cBody").innerHTML=orden.map(function(k){
+      var e=o.equipos[k], f=F[k];
+      if(!f.ind) return '<tr><td>'+esc(e.nombre)+'</td><td colspan="'+RUB.length+'" style="text-align:left;color:var(--muted)">sin evaluaciones enviadas</td></tr>';
+      var c=RUB.map(function(){ return 0; }); f.ind.forEach(function(v,i){ c[CIX[i]]+=v; });
+      return '<tr><td>'+esc(e.nombre)+'</td>'+c.map(function(v,q){ return '<td style="color:'+color(v/RUB[q][1]*100)+'">'+(Math.round(v*10)/10)+'</td>'; }).join("")+'</tr>';
     }).join("");
     $("cLeg").innerHTML=RUB.map(function(c,i){ return "<span><b>"+(i+1)+"</b> "+esc(CORTO[i])+"</span>"; }).join("");
-    $("pAct").textContent="Se actualiza solo cada 20 segundos · "+new Date().toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"});
+  }
+  function pintaAlumnos(o){
     var g={}; o.alumnos.forEach(function(a){ (g[a.equipo]=g[a.equipo]||[]).push(a); });
     function linea(nombre,estado,k,tot){
       var c=estado==="enviado"?"en":(estado==="en curso"?"cu":"");
@@ -725,7 +748,6 @@ td.top1{color:var(--basil);font-weight:700}
       EQUIPOS.map(function(eq){
         return '<div class="grp"><h3>'+esc(eq)+'</h3>'+(g[eq]||[]).map(function(a){ return linea(a.nombre,a.estado,a.k,EQUIPOS.length-1); }).join("")+'</div>';
       }).join("");
-    return o;
   }
 
   /* ---------- ojos ---------- */

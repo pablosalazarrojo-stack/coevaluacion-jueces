@@ -1,5 +1,5 @@
 /**
- * Evaluación Proyecto N (concursantes + jueces) — el "cerebro" que vive en Google (Apps Script).
+ * Evaluación Semi-Final, Proyecto N (concursantes + jueces) — el "cerebro" que vive en Google (Apps Script).
  * Guarda las calificaciones en una hoja privada. La lista de alumnos (matrículas) y la
  * contraseña del profe viven aquí, NO en la página pública.
  *
@@ -11,7 +11,7 @@
  *  5. Pegar la URL /exec en CONFIG.API de index.html.
  */
 
-const EQUIPOS = ["Mon Sac a Dos", "Saga Sacs", "Urban Sacs"];
+const EQUIPOS = ["Saga Sacs", "Mon Sac a Dos", "Urban Sacs"];
 /* Puntos máximos de cada indicador, en el orden de la rúbrica (suman 100). */
 const MAX = [2, 4,  2, 2, 4,  8, 2, 7, 7, 8,  4,  10, 9, 11,  4, 3, 5,  2, 2, 4];
 const CRIT = [ // [nombre, cuántos indicadores]
@@ -296,7 +296,7 @@ function tablero() {
   const grupo = function (t) {
     if (!t.n) return { n: 0, borradores: t.b, prom: null, total: null };
     const prom = t.s.map(function (s) { return s / t.n; });
-    return { n: t.n, borradores: t.b, prom: prom.map(r1), total: r1(prom.reduce(function (s, x) { return s + x; }, 0)), _p: prom };
+    return { n: t.n, borradores: t.b, prom: prom.map(r1), px: prom, total: r1(prom.reduce(function (s, x) { return s + x; }, 0)), _p: prom };
   };
   return {
     ok: true,
